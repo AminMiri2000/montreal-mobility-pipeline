@@ -1,0 +1,13 @@
+{
+  "last_updated": 1797138300,
+  "ttl": 10,
+  "data": {
+    "stations": [
+      {"station_id": "3", "name": "Métro Mont-Royal (Rivard / du Mont-Royal)", "short_name": "6001",
+       "lat": 45.524673, "lon": -73.58255, "capacity": 19},
+      {"station_id": "15", "name": "de la Commune / Place Jacques-Cartier", "short_name": "6036",
+       "lat": 45.50761, "lon": -73.551836, "capacity": 15},
+      {"station_id": "77", "name": "Broken coordinates", "lat": 145.0, "lon": -73.5}
+    ]
+  }
+}
