@@ -35,3 +35,25 @@ jobs:
         run: mobility-pipeline poll bixi --poll-id "smoke-${{ github.run_id }}-${{ github.run_attempt }}" --json
       - name: Landed events
         run: mobility-pipeline landing-summary
+
+  stm:
+    name: STM GTFS-realtime and schedule (live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STM_API_KEY: ${{ secrets.STM_API_KEY }}
+      STM_VEHICLE_POSITIONS_URL: ${{ vars.STM_VEHICLE_POSITIONS_URL }}
+      STM_TRIP_UPDATES_URL: ${{ vars.STM_TRIP_UPDATES_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e .
+      - name: Static schedule downloads and converts
+        run: mobility-pipeline refresh-gtfs
+      - name: Realtime feeds answer (skipped without STM_API_KEY)
+        run: mobility-pipeline poll stm --poll-id "smoke-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: Landed events
+        run: mobility-pipeline landing-summary
