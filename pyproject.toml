@@ -18,6 +18,9 @@ dependencies = [
     "pyarrow>=16",
     "click>=8.1",
     "python-dotenv>=1.0",
+    # Windows ships no IANA time-zone database; pyarrow needs one to turn UTC
+    # timestamps back into Python datetimes (and we will need America/Montreal).
+    "tzdata>=2024.1; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
