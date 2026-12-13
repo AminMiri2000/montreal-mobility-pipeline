@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from ...events import Event, JsonObject, JsonValue
+from ..records import NormaliseResult, RecordError
 from .gbfs import GbfsFeed, parse_gbfs_time
 
 logger = logging.getLogger(__name__)
@@ -35,18 +36,6 @@ STATION_INFORMATION = "station_information"
 
 # A station clock may run slightly ahead of ours; beyond this skew we distrust it.
 MAX_FUTURE_SKEW = timedelta(minutes=5)
-
-
-class RecordError(ValueError):
-    """A single upstream record is unusable (the rest of the feed may be fine)."""
-
-
-@dataclass(frozen=True)
-class NormaliseResult:
-    """Events built from one feed, plus how many records were rejected."""
-
-    events: list[Event]
-    rejected: int
 
 
 def _station_id(record: dict[str, JsonValue]) -> str:

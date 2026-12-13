@@ -19,6 +19,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 GBFS_URL = "https://gbfs.test/gbfs/gbfs.json"
 STATUS_URL = "https://gbfs.test/gbfs/en/station_status.json"
 INFO_URL = "https://gbfs.test/gbfs/en/station_information.json"
+STM_VP_URL = "https://stm.test/gtfs-rt/vehiclePositions"
+STM_TU_URL = "https://stm.test/gtfs-rt/tripUpdates"
+STM_STATIC_URL = "https://stm.test/gtfs_stm.zip"
+STM_KEY = "test-key-123"
 # Six seconds after the station_status fixture's last_updated.
 NOW = datetime(2026, 12, 13, 5, 5, 40, tzinfo=UTC)
 
@@ -33,7 +37,15 @@ def fixed_clock() -> datetime:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(data_dir=tmp_path / "data", bixi_gbfs_url=GBFS_URL, max_retries=0)
+    return Settings(
+        data_dir=tmp_path / "data",
+        bixi_gbfs_url=GBFS_URL,
+        max_retries=0,
+        stm_api_key=STM_KEY,
+        stm_vehicle_positions_url=STM_VP_URL,
+        stm_trip_updates_url=STM_TU_URL,
+        stm_static_gtfs_url=STM_STATIC_URL,
+    )
 
 
 @pytest.fixture
@@ -56,3 +68,11 @@ def bixi_client(settings: Settings) -> GbfsClient:
     # No retries: tests that simulate failures should fail immediately.
     session = build_session(settings.user_agent, max_retries=0)
     return GbfsClient(session, GBFS_URL, timeout=5, clock=fixed_clock)
+
+
+def register_stm(rsps: responses.RequestsMock) -> None:
+    """Fake STM realtime: one valid and one invalid entity per feed."""
+    from tests.stm_feeds import trip_feed_bytes, vehicle_feed_bytes
+
+    rsps.get(STM_VP_URL, body=vehicle_feed_bytes(), content_type="application/x-protobuf")
+    rsps.get(STM_TU_URL, body=trip_feed_bytes(), content_type="application/x-protobuf")
