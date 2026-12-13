@@ -1,0 +1,37 @@
+name: Source smoke test
+
+# Unit tests never touch the network, so they cannot notice an upstream change
+# (a moved feed, a new field type). This job polls the real feeds once on every
+# pull request, and on demand, so such changes surface before merging.
+# It writes only to the runner's disk; nothing is published.
+
+on:
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bixi:
+    name: BIXI GBFS (live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e .
+      - name: Feeds answer and are fresh
+        run: mobility-pipeline check-sources
+      - name: Poll once into the landing zone
+        run: mobility-pipeline poll bixi --poll-id "smoke-${{ github.run_id }}-${{ github.run_attempt }}" --json
+      - name: Landed events
+        run: mobility-pipeline landing-summary
