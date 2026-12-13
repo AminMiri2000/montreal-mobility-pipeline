@@ -1,0 +1,19 @@
+{
+  "last_updated": 1797138334,
+  "ttl": 10,
+  "data": {
+    "stations": [
+      {"station_id": "3", "num_bikes_available": 3, "num_ebikes_available": 0, "num_bikes_disabled": 0,
+       "num_docks_available": 16, "num_docks_disabled": 0, "is_installed": 1, "is_renting": 1,
+       "is_returning": 1, "last_reported": 1797138326, "eightd_has_available_keys": false, "is_charging": false},
+      {"station_id": "15", "num_bikes_available": 8, "num_ebikes_available": 0, "num_bikes_disabled": 0,
+       "num_docks_available": 7, "num_docks_disabled": 0, "is_installed": 1, "is_renting": 1,
+       "is_returning": 1, "last_reported": 1797137133, "eightd_has_available_keys": false, "is_charging": false},
+      {"station_id": "42", "num_bikes_available": 0, "num_docks_available": 23,
+       "is_installed": true, "is_renting": true, "is_returning": true, "last_reported": 1897138334},
+      {"station_id": "99", "num_bikes_available": -1, "num_docks_available": 4,
+       "is_installed": 1, "is_renting": 1, "is_returning": 1, "last_reported": 1797138300},
+      "not-a-station"
+    ]
+  }
+}
