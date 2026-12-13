@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mobility-pipeline"
+version = "0.1.0"
+description = "Near-real-time pipeline on Montréal mobility data (BIXI GBFS, STM GTFS-realtime)."
+readme = "README.md"
+# Upper bound: dbt and the Kafka/RocksDB client wheels used in later phases are
+# published for 3.11-3.13 (checked for win_amd64 and manylinux). Raise it once
+# all of them ship wheels for a newer Python.
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+authors = [{ name = "Mohammad" }]
+dependencies = [
+    "requests>=2.31",
+    "pyarrow>=16",
+    "click>=8.1",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "responses>=0.25",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-requests",
+    "pre-commit>=3.8",
+]
+
+[project.scripts]
+mobility-pipeline = "mobility_pipeline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# PEP 561 marker: the package ships its own type hints.
+[tool.setuptools.package-data]
+mobility_pipeline = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: bug-prone patterns, UP: modern syntax,
+# SIM: simplifications, N: naming, D1: docstrings on public modules/classes,
+# C90: complexity, DTZ: naive datetimes (every timestamp here must be UTC-aware).
+select = ["E", "F", "I", "B", "UP", "SIM", "N", "C90", "D1", "DTZ"]
+ignore = [
+    "D102", "D103", "D105", "D107",  # self-explanatory methods/functions may skip docstrings
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+# Resolve the package from source, so mypy works without installing it
+# (pre-commit runs it in an isolated environment).
+mypy_path = "src"
+files = ["src", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+# Neither ships type information.
+module = ["pyarrow.*", "responses.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["mobility_pipeline"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

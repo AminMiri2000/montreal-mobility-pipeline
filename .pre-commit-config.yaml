@@ -1,0 +1,34 @@
+# Runs the same checks as CI before each commit (`make install` sets it up).
+# Hooks run in their own environments, so they work whether or not the
+# project's virtualenv is activated (on Windows it often is not).
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=500"] # keeps data files out of git
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        name: mypy (strict)
+        # Use the [tool.mypy] settings and file list from pyproject.toml.
+        args: []
+        pass_filenames: false
+        additional_dependencies:
+          - click>=8.1
+          - pyarrow>=16
+          - pytest>=8
+          - python-dotenv>=1.0
+          - requests>=2.31
+          - responses>=0.25
+          - types-requests
