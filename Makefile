@@ -23,8 +23,8 @@ PIPELINE := $(VENV_PYTHON) -m mobility_pipeline.cli
 # `make clean YES=1` skips the confirmation (used by CI).
 CLEAN_FLAGS := $(if $(YES),--yes,)
 
-.PHONY: help install check-sources poll-bixi landing test lint typecheck format \
-        clean clean-venv
+.PHONY: help install check-sources poll poll-bixi poll-stm refresh-gtfs landing test lint \
+        typecheck format clean clean-venv
 
 help:               ## list targets
 	@$(SYSTEM_PYTHON) scripts/dev.py help Makefile
@@ -39,8 +39,17 @@ install:            ## create a virtualenv, install the project and git hooks
 check-sources:      ## confirm the live feeds answer, and show their freshness
 	$(PIPELINE) check-sources
 
+poll:               ## poll every source once and record a heartbeat (what CI runs)
+	$(PIPELINE) poll all
+
 poll-bixi:          ## poll BIXI once into data/landing
 	$(PIPELINE) poll bixi
+
+poll-stm:           ## poll STM realtime once (needs STM_API_KEY in .env)
+	$(PIPELINE) poll stm
+
+refresh-gtfs:       ## download STM's static schedule if it changed (~72 MB)
+	$(PIPELINE) refresh-gtfs
 
 landing:            ## count landed events per source, entity and day
 	$(PIPELINE) landing-summary

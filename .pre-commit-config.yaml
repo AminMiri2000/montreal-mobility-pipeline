@@ -32,3 +32,6 @@ repos:
           - requests>=2.31
           - responses>=0.25
           - types-requests
+          - types-protobuf
+          - gtfs-realtime-bindings>=1.0,<3
+          - protobuf>=5,<7

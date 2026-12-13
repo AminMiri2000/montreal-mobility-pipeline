@@ -3,12 +3,12 @@
 Data licence: CC BY 4.0, attribution to BIXI Montréal.
 """
 
+from ..records import NormaliseResult
 from .gbfs import GbfsClient, GbfsFeed
 from .normalise import (
     SOURCE,
     STATION_INFORMATION,
     STATION_STATUS,
-    NormaliseResult,
     station_information_events,
     station_status_events,
 )

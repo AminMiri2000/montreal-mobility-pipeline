@@ -1,0 +1,155 @@
+name: Collect
+
+# The public micro-batch (ADR 0001): every 15 minutes, poll BIXI and STM once,
+# land the events, record a heartbeat, and archive complete days.
+#
+# Scheduled runs only ever run from the default branch (main), so collection
+# starts when this file reaches main. Pull requests that change this workflow
+# run it once as a dry run (no archive upload, no health-check pings).
+
+on:
+  schedule:
+    # Minutes 7/22/37/52 rather than 0/15/30/45: GitHub queues runs at the top
+    # of the hour most heavily, so off-peak minutes start later less often.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main, dev]
+    paths: [".github/workflows/collect.yml"]
+
+permissions:
+  contents: write # create data releases and upload archive assets
+
+# One run at a time: two runs restoring and saving the same cache would race.
+# Never cancel a run in progress, since a cancelled poll is lost data.
+concurrency:
+  group: collect-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+env:
+  PIPELINE_DATA_DIR: data
+  POLL_ID: gh-${{ github.run_id }}-${{ github.run_attempt }}
+  DRY_RUN: ${{ github.event_name == 'pull_request' }}
+  # Unset secrets/variables arrive as empty strings, which the CLI treats as
+  # "not configured": STM is skipped until STM_API_KEY exists.
+  STM_API_KEY: ${{ secrets.STM_API_KEY }}
+  STM_VEHICLE_POSITIONS_URL: ${{ vars.STM_VEHICLE_POSITIONS_URL }}
+  STM_TRIP_UPDATES_URL: ${{ vars.STM_TRIP_UPDATES_URL }}
+  HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install
+        run: pip install .
+
+      - name: Health check (start)
+        if: env.HEALTHCHECK_URL != '' && env.DRY_RUN != 'true'
+        # Never let monitoring break collection.
+        run: curl -fsS -m 10 --retry 3 -o /dev/null "$HEALTHCHECK_URL/start" || true
+
+      # Landing zone, schedule versions and bookkeeping live in the Actions
+      # cache between runs. Each run saves under a new key; the newest is
+      # restored. Complete days are archived to releases (below), so a cache
+      # eviction can lose at most the current day.
+      - name: Restore data
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/landing
+            data/reference
+            data/state
+          key: collect-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: collect-v1-
+
+      - name: Refresh STM schedule (conditional download)
+        # A failed schedule refresh must not block realtime collection;
+        # the previous version stays in use.
+        continue-on-error: true
+        run: mobility-pipeline refresh-gtfs
+
+      - name: Poll sources
+        id: poll
+        run: |
+          set +e
+          mobility-pipeline poll all \
+            --poll-id "$POLL_ID" \
+            --runtime github-actions \
+            --trigger "${{ github.event_name }}" \
+            --markdown "$GITHUB_STEP_SUMMARY"
+          code=$?
+          set -e
+          # Exit 1 = partial (some feeds failed, the rest landed): warn, but
+          # don't fail the run, or GitHub would email on every transient blip.
+          # The heartbeat records it, and phase 5 alerts once per episode.
+          if [ "$code" -eq 1 ]; then
+            echo "::warning::Partial collection; see the job summary"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+
+      - name: Archive complete days to releases
+        if: always() && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          result=$(mobility-pipeline archive compact --out archive-out)
+          echo "$result"
+          days=$(echo "$result" | jq -r '.days[]')
+          if [ -z "$days" ]; then
+            echo "Nothing to archive"
+            exit 0
+          fi
+          for file in $(echo "$result" | jq -r '.files[]'); do
+            day=$(basename "$file" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            tag="data-${day:0:7}"
+            if ! gh release view "$tag" > /dev/null 2>&1; then
+              gh release create "$tag" --latest=false \
+                --title "Collected data ${day:0:7}" \
+                --notes "Raw events collected by the pipeline, one Parquet file per source, entity and UTC ingest day. BIXI data © BIXI Montréal, STM data © Société de transport de Montréal, both CC BY 4.0."
+            fi
+            gh release upload "$tag" "$file" --clobber
+          done
+          # Only after every upload succeeded: mark, then prune (never before).
+          # $days is deliberately unquoted: one argument per day.
+          # shellcheck disable=SC2086
+          mobility-pipeline archive mark $days
+          mobility-pipeline archive prune --keep-days 2
+          {
+            echo "### Archived"
+            echo "$days" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save data
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            data/landing
+            data/reference
+            data/state
+          key: collect-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Landed so far
+        if: always()
+        run: mobility-pipeline landing-summary
+
+      # healthchecks.io emails only when the check changes state (up → down
+      # or back), so a long outage is one email, not one per run.
+      - name: Health check (success)
+        if: success() && env.HEALTHCHECK_URL != '' && env.DRY_RUN != 'true'
+        run: curl -fsS -m 10 --retry 3 -o /dev/null "$HEALTHCHECK_URL" || true
+
+      - name: Health check (failure)
+        if: failure() && env.HEALTHCHECK_URL != '' && env.DRY_RUN != 'true'
+        run: curl -fsS -m 10 --retry 3 -o /dev/null "$HEALTHCHECK_URL/fail" || true

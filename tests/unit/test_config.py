@@ -58,3 +58,28 @@ def test_env_overrides() -> None:
 def test_invalid_values_fail_fast(env: dict[str, str]) -> None:
     with pytest.raises(ConfigError):
         Settings.from_env(env)
+
+
+def test_empty_values_mean_default() -> None:
+    settings = Settings.from_env(
+        {"STM_TRIP_UPDATES_URL": "", "STM_API_KEY": "  ", "BIXI_LANGUAGE": ""}
+    )
+    assert settings.stm_trip_updates_url.startswith("https://api.stm.info/")
+    assert settings.bixi_language == "en"
+    assert settings.stm_enabled is False
+
+
+def test_stm_settings_and_secret_hidden_from_repr() -> None:
+    settings = Settings.from_env({"STM_API_KEY": "s3cret", "STM_DAILY_BUDGET": "500"})
+    assert settings.stm_enabled and settings.stm_daily_budget == 500
+    assert "s3cret" not in repr(settings)
+    assert settings.reference_dir.name == "reference" and settings.state_dir.name == "state"
+
+
+@pytest.mark.parametrize(
+    "env",
+    [{"STM_DAILY_BUDGET": "0"}, {"STM_DAILY_BUDGET": "10001"}, {"STM_TRIP_UPDATES_URL": "ftp://x"}],
+)
+def test_invalid_stm_values(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError):
+        Settings.from_env(env)
